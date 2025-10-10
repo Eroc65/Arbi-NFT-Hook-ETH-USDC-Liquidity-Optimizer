@@ -35,192 +35,197 @@ An automated NFT LP (Liquidity Provider) hook for the Arbitrum network focused o
 git clone https://github.com/Eroc65/Arbi-NFT-Hook-ETH-USDC-Liquidity-Optimizer.git
 cd Arbi-NFT-Hook-ETH-USDC-Liquidity-Optimizer
 
-# Install dependencies
-npm install
+# Install Foundry (if not already installed)
+curl -L https://foundry.paradigm.xyz | bash
+foundryup
+
+# Compile contracts
+forge build
+
+# Run tests
+forge test -vv
 ```
 
-## 🚀 Quick Start
-
-### 1. Configure Environment
-
-Create a `.env` file:
-
-```env
-ARBITRUM_RPC_URL=https://arb1.arbitrum.io/rpc
-PRIVATE_KEY=your_private_key_here
-ARBISCAN_API_KEY=your_arbiscan_api_key # Optional
-```
-
-### 2. Compile Contracts
+## Testing
 
 ```bash
-npm run compile
+# Run all tests
+forge test
+
+# Run with verbosity
+forge test -vv
+
+# Run specific test file
+forge test --match-path test/ArbiNFTHook.t.sol -vv
+
+# Run with gas reporting
+forge test --gas-report
 ```
 
-### 3. Run Tests
+## Deployment
+
+### Arbitrum Mainnet
+
+1. Set up environment variables:
 
 ```bash
-npm test
+export PRIVATE_KEY="your_private_key"
+export ARBITRUM_RPC_URL="https://arb1.arbitrum.io/rpc"
+export ARBISCAN_API_KEY="your_arbiscan_key"
 ```
 
-### 4. Deploy to Arbitrum
+2. Deploy contracts:
 
 ```bash
-npm run deploy
+forge script script/Deploy.s.sol:DeployScript \
+    --rpc-url $ARBITRUM_RPC_URL \
+    --broadcast \
+    --verify
 ```
 
-## 📖 Documentation
+3. Deployment addresses will be saved to `deployments/arbitrum.txt`
 
-- [Detailed Usage Guide](USAGE.md) - Complete guide on deployment, configuration, and operation
-- [Contract Architecture](#contract-architecture) - Technical details below
+### Arbitrum Goerli (Testnet)
 
-## 🏗️ Contract Architecture
+```bash
+export ARBITRUM_RPC_URL="https://goerli-rollup.arbitrum.io/rpc"
 
-### Main Contract: NFTLPHook
-
-The core contract that manages liquidity positions:
-
-```
-NFTLPHook.sol
-├── Auto-fee collection mechanism
-│   ├── Time-based triggers
-│   └── Value-based triggers
-├── Fee tier optimization
-│   ├── Volatility analysis
-│   └── Dynamic tier selection
-├── Volatility-based range adjustment
-│   ├── Tight ranges (±2%) for low volatility
-│   ├── Medium ranges (±5%) for normal volatility
-│   └── Wide ranges (±10%) for high volatility
-└── Guardrails
-    ├── Gas price limits
-    ├── Slippage protection
-    └── Drawdown monitoring
+forge script script/Deploy.s.sol:DeployScript \
+    --rpc-url $ARBITRUM_RPC_URL \
+    --broadcast
 ```
 
-### Supporting Components
+## Usage
 
-**Interfaces** (`contracts/interfaces/`)
-- `INonfungiblePositionManager.sol` - Uniswap V3 position management
-- `IUniswapV3Pool.sol` - Pool interaction interface
+### For Liquidity Providers
 
-**Libraries** (`contracts/libraries/`)
-- `VolatilityOracle.sol` - Volatility calculation utilities
-- `TickMath.sol` - Tick and range calculation helpers
+1. **Add Liquidity**: Add liquidity to ETH/USDC pool with the hook enabled
+2. **Automatic Optimization**: The hook will automatically:
+   - Collect fees after swaps
+   - Monitor position range vs current price
+   - Rebalance when approaching range boundaries
+   - Optimize fee tier based on volatility
 
-## 🎯 Key Parameters
+3. **Manual Operations** (optional):
+```solidity
+// Manually trigger fee collection
+hook.collectFees();
 
-### Volatility Thresholds
-- **Low Volatility**: < 5% → Uses 0.05% fee tier, ±2% range
-- **Medium Volatility**: 5-20% → Uses 0.3% fee tier, ±5% range
-- **High Volatility**: > 20% → Uses 1% fee tier, ±10% range
+// Manually trigger rebalance (if needed)
+hook.rebalancePosition();
+```
 
-### Default Guardrails
-- **Max Gas Price**: 5 gwei
-- **Max Slippage**: 1% (100 basis points)
-- **Max Drawdown**: 10% (1000 basis points)
+### Configuration Updates
+
+```solidity
+ArbiNFTHook.Config memory newConfig = ArbiNFTHook.Config({
+    minFeeTier: 100,
+    maxFeeTier: 10000,
+    maxGasPrice: 0.1 gwei,
+    maxSlippage: 50,  // 0.5%
+    maxDrawdown: 1500, // 15%
+    volatilityWindow: 12 hours,
+    rebalanceThreshold: 300 // 3%
+});
+
+hook.updateConfig(newConfig);
+```
+
+## How It Works
 
 ### Fee Collection
-- **Time Interval**: 1 day minimum
-- **Minimum Threshold**: 0.001 ETH value in fees
+- Triggered automatically after swaps
+- Collects all accumulated fees
+- Updates position fee tracking
 
-## 📊 Usage Example
+### Fee Tier Selection
+1. Calculates current volatility from price history
+2. Scores each fee tier (0.01%, 0.05%, 0.3%, 1%)
+3. Selects tier with highest score based on:
+   - Volatility match (high vol → high fees)
+   - Historical utilization rate
+   - Volume and fee generation
 
-```javascript
-const { ethers } = require("hardhat");
+### Range Adjustment
+1. Monitors current price vs position range
+2. Triggers rebalance when price approaches boundaries (5% threshold)
+3. Calculates new optimal range based on volatility:
+   - High volatility (>100): Wide range (±40%)
+   - Medium volatility (50-100): Medium range (±20%)
+   - Low volatility (<50): Tight range (±10%)
+4. Enforces drawdown protection
+5. Updates position with new range
 
-// Deploy contract
-const NFTLPHook = await ethers.getContractFactory("NFTLPHook");
-const hook = await NFTLPHook.deploy();
+### Volatility Calculation
+- Records price snapshots every 15 minutes
+- Maintains 24-hour rolling window (96 observations)
+- Calculates percentage price changes
+- Computes realized volatility (annualized)
 
-// Set initial volatility
-await hook.updateVolatility(10); // 10% volatility
+## Risk Considerations
 
-// Get optimal fee tier
-const feeTier = await hook.optimizeFeeTier(); // Returns 3000 (0.3%)
+⚠️ **Important**: This system is designed for active liquidity management and includes several risk factors:
 
-// Calculate optimal range
-const range = await hook.calculateOptimalRange(); // Returns 500 (±5%)
+1. **Impermanent Loss**: Concentrated liquidity positions are subject to IL
+2. **Rebalancing Costs**: Frequent rebalancing incurs gas costs
+3. **Slippage**: Position adjustments may incur slippage
+4. **Smart Contract Risk**: Unaudited code, use at your own risk
+5. **Market Risk**: Rapid price movements may result in out-of-range positions
 
-// Collect fees
-await hook.collectFees();
+## Gas Optimization
 
-// Monitor performance
-const metrics = await hook.getPerformanceMetrics();
-console.log("Total fees collected:", metrics.feesCollected);
-console.log("Current drawdown:", metrics.drawdownBps / 100, "%");
+Built specifically for Arbitrum's low gas environment:
+- Efficient storage layout
+- Batch operations where possible
+- Gas price guardrails (0.1 gwei default)
+- Optimized volatility calculations
+
+## Development
+
+### Project Structure
+
+```
+├── src/
+│   ├── ArbiNFTHook.sol          # Main hook implementation
+│   ├── VolatilityOracle.sol     # Price volatility tracking
+│   ├── FeeOptimizer.sol         # Fee tier optimization
+│   ├── interfaces/              # Contract interfaces
+│   ├── types/                   # Custom types
+│   ├── libraries/               # Shared libraries
+│   └── base/                    # Base contracts
+├── test/
+│   ├── ArbiNFTHook.t.sol       # Hook tests
+│   ├── VolatilityOracle.t.sol  # Oracle tests
+│   └── FeeOptimizer.t.sol      # Optimizer tests
+├── script/
+│   └── Deploy.s.sol            # Deployment script
+└── foundry.toml                # Foundry configuration
 ```
 
-## 🧪 Testing
+### Contributing
 
-The project includes comprehensive tests covering:
-
-- ✅ Deployment and initialization
-- ✅ Volatility management and updates
-- ✅ Fee tier optimization logic
-- ✅ Range calculation based on volatility
-- ✅ Guardrail enforcement
-- ✅ Position management
-- ✅ Emergency stop procedures
-- ✅ Access control
-
-Run tests with coverage:
-
-```bash
-npm test
-```
-
-## 🔐 Security
-
-### Implemented Protections
-- Owner-only access for critical functions
-- ReentrancyGuard on state-changing operations
-- Input validation on all parameters
-- Gas price checks before rebalancing
-- Slippage limits on all trades
-- Automatic drawdown monitoring
-
-### Audit Status
-⚠️ This contract has not been audited. Use at your own risk. Recommended for testnet use only until professionally audited.
-
-## 🛣️ Roadmap
-
-- [ ] Professional security audit
-- [ ] Mainnet deployment
-- [ ] Automated bot for hands-free operation
-- [ ] Advanced volatility models (GARCH, implied volatility)
-- [ ] Multi-pool support
-- [ ] Cross-chain expansion
-- [ ] Web dashboard for monitoring
-- [ ] Mobile notifications for important events
-
-## 🤝 Contributing
-
-Contributions are welcome! Please follow these steps:
-
+Contributions are welcome! Please:
 1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+2. Create a feature branch
+3. Add tests for new functionality
+4. Ensure all tests pass
+5. Submit a pull request
 
-## 📄 License
+## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+MIT License - see LICENSE file for details
 
-## ⚠️ Disclaimer
+## Disclaimer
 
-This software is provided "as is", without warranty of any kind. Liquidity provision involves risk of impermanent loss and smart contract risks. Always do your own research and never invest more than you can afford to lose.
+This software is provided "as is" without warranty of any kind. Use at your own risk. The contracts have not been audited. Do not use with funds you cannot afford to lose.
 
-## 📞 Support
+## Contact
 
-For questions, issues, or contributions:
-- Open an issue on GitHub
-- Review the [Usage Guide](USAGE.md)
+- GitHub: [@Eroc65](https://github.com/Eroc65)
+- Issues: [GitHub Issues](https://github.com/Eroc65/Arbi-NFT-Hook-ETH-USDC-Liquidity-Optimizer/issues)
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
-- Uniswap V3 for the innovative concentrated liquidity protocol
-- Arbitrum for the efficient L2 infrastructure
-- OpenZeppelin for secure contract libraries
-- The DeFi community for continuous innovation
+- Uniswap v4 team for the hooks framework
+- Arbitrum team for the L2 platform
+- Foundry team for the development toolkit
