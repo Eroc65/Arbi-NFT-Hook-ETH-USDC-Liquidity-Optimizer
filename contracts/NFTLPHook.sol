@@ -19,6 +19,22 @@ contract NFTLPHook is IERC721Receiver, Ownable, ReentrancyGuard {
     address public constant POOL_3000 = 0xC31E54c7a869B9FcBEcc14363CF510d1c41fa443; // 0.30%
     address public constant POOL_10000 = 0x0000000000000000000000000000000000000000; // 1.00% (if exists)
     
+    /**
+     * @dev Returns the pool address for a given fee tier. Reverts if the pool does not exist.
+     * @param feeTier The fee tier in basis points (e.g., 500, 3000, 10000)
+     */
+    function getPoolAddress(uint24 feeTier) public pure returns (address) {
+        if (feeTier == 500) {
+            return POOL_500;
+        } else if (feeTier == 3000) {
+            return POOL_3000;
+        } else if (feeTier == 10000) {
+            require(POOL_10000 != address(0), "NFTLPHook: 1.00% pool does not exist");
+            return POOL_10000;
+        } else {
+            revert("NFTLPHook: Unsupported fee tier");
+        }
+    }
     // Token addresses on Arbitrum
     address public constant WETH = 0x82aF49447D8a07e3bd95BD0d56f35241523fBab1;
     address public constant USDC = 0xaf88d065e77c8cC2239327C5EDb3A432268e5831;
