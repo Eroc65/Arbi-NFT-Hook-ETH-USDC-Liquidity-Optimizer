@@ -23,17 +23,3 @@ yarn.lock
 # OS
 .DS_Store
 Thumbs.db
-
-# Build artifacts
-*.log
-lib/
-
-# Deployment artifacts
-deployments/*.json
-deployments/*.txt
-!deployments/.gitkeep
-
-# Temporary files
-*.tmp
-*.temp
-.cache/

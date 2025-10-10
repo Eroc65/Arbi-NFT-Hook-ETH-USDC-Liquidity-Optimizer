@@ -1,74 +1,34 @@
 # Arbi-NFT-Hook-ETH-USDC-Liquidity-Optimizer
 
-An advanced NFT LP hook for the Arbitrum network focused on ETH/USDC liquidity provision. This system leverages Uniswap v4 hooks to automatically optimize liquidity positions, collect fees, and adjust ranges based on market volatility—maximizing net returns while maintaining strict risk controls.
+An automated NFT LP (Liquidity Provider) hook for the Arbitrum network focused on ETH/USDC. It intelligently manages Uniswap V3 positions by auto-collecting fees, optimizing pool/fee-tier selection, and monitoring volatility to rebalance within target bands—maximizing net returns while reducing out-of-range time and limiting drawdowns.
 
-## Features
+## 🚀 Features
 
-### 🎯 Core Capabilities
+### Core Functionality
+- **Auto-Fee Collection**: Automatically collects trading fees when time or value thresholds are met
+- **Pool/Fee-Tier Optimization**: Dynamically selects optimal fee tiers (0.05%, 0.3%, 1%) based on market volatility
+- **Volatility-Adjusted Ranges**: Adapts position ranges (±2%, ±5%, ±10%) based on real-time market conditions
+- **Smart Rebalancing**: Minimizes out-of-range periods while controlling rebalancing costs
 
-- **Auto-Fee Collection**: Automatically collects accumulated fees from liquidity positions
-- **Optimal Pool/Fee Tier Selection**: Dynamically selects the best fee tier (0.01%, 0.05%, 0.3%, 1%) based on current market conditions
-- **Volatility-Adjusted Ranges**: Continuously monitors price volatility and adjusts position ranges to stay in-range
-- **Gas Optimization**: Built for Arbitrum's low gas costs with configurable gas price limits
-- **Slippage Protection**: Enforces maximum slippage tolerance on all operations
-- **Drawdown Limits**: Prevents excessive position range narrowing that could lead to impermanent loss
+### Safety Guardrails
+- **Gas Price Limits**: Prevents rebalancing during network congestion (default: max 5 gwei)
+- **Slippage Protection**: Limits trade slippage to protect against MEV (default: max 1%)
+- **Drawdown Limits**: Automatic emergency stop if losses exceed threshold (default: max 10%)
+- **Emergency Stop**: Manual override for high-risk situations
 
-### 🔐 Safety Guardrails
+### Performance Optimization
+- **Multi-Tier Strategy**: Switches between three fee tiers based on volatility
+- **Range Optimization**: Balances fee capture vs. rebalancing costs
+- **Net Return Focus**: Maximizes returns after accounting for gas and slippage costs
 
-- **Maximum Gas Price**: Operations only execute when gas is below threshold
-- **Slippage Controls**: Configurable maximum slippage (default: 1%)
-- **Drawdown Protection**: Limits position range adjustments (default: max 20% reduction)
-- **Rebalance Cooldown**: Prevents excessive rebalancing (minimum 1 hour between rebalances)
-- **Price Deviation Threshold**: Only rebalances when position approaches range boundaries
+## 📋 Requirements
 
-## Architecture
+- Node.js v16 or higher
+- npm or yarn
+- Arbitrum RPC access
+- Private key with ETH for deployment
 
-### Smart Contracts
-
-#### ArbiNFTHook.sol
-Main hook contract implementing Uniswap v4 hook interface:
-- Intercepts pool operations (swaps, liquidity modifications)
-- Tracks position data and performance metrics
-- Executes fee collection and rebalancing logic
-- Enforces all safety guardrails
-
-#### VolatilityOracle.sol
-Tracks ETH/USDC price volatility:
-- Maintains 24-hour price history (15-minute intervals)
-- Calculates realized volatility over configurable windows
-- Provides current and historical volatility metrics
-- Uses efficient circular buffer for storage optimization
-
-#### FeeOptimizer.sol
-Determines optimal fee tier selection:
-- Tracks volume and fees per tier
-- Calculates utilization rates (time in-range)
-- Scores fee tiers based on volatility and performance
-- Estimates expected APR for each tier
-
-### Key Parameters
-
-```solidity
-struct Config {
-    uint24 minFeeTier;          // 100 = 0.01%
-    uint24 maxFeeTier;          // 10000 = 1%
-    uint256 maxGasPrice;        // 0.1 gwei (Arbitrum)
-    uint256 maxSlippage;        // 100 = 1%
-    uint256 maxDrawdown;        // 2000 = 20%
-    uint256 volatilityWindow;   // 24 hours
-    uint256 rebalanceThreshold; // 500 = 5%
-}
-```
-
-## Installation
-
-### Prerequisites
-
-- Foundry (for compilation and testing)
-- Node.js 18+ (optional, for scripts)
-- Git
-
-### Setup
+## 🛠️ Installation
 
 ```bash
 # Clone the repository
