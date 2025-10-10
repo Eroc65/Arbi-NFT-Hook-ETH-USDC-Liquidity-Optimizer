@@ -1,0 +1,29 @@
+{
+  "name": "arbi-nft-hook-eth-usdc-liquidity-optimizer",
+  "version": "1.0.0",
+  "description": "An NFT LP hook for the Arbitrum network focused on ETH/USDC with auto-fee collection and volatility-based range optimization",
+  "main": "index.js",
+  "scripts": {
+    "test": "hardhat test",
+    "compile": "hardhat compile",
+    "deploy": "hardhat run scripts/deploy.js --network arbitrum"
+  },
+  "keywords": [
+    "arbitrum",
+    "uniswap",
+    "nft",
+    "liquidity",
+    "defi"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^4.0.0",
+    "hardhat": "^2.19.0"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.0.0",
+    "@uniswap/v3-core": "^1.0.1",
+    "@uniswap/v3-periphery": "^1.4.3"
+  }
+}
